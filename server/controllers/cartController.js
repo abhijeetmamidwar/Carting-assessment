@@ -251,11 +251,71 @@ const checkOut = async (req, res) => {
     }
   }
 
+const buyAll = async (req, res) => {
+    try {
+        const userId = req.id;
+        const user = await User.findById(userId);
+
+        if (!user) {
+            return res.status(401).json({
+                success: false,
+                message: "You are not authorized."
+            });
+        }
+
+        if (user.cart.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Your cart is empty."
+            });
+        }
+
+        // Calculate total price
+        const totalPrice = user.cart.reduce((total, item) => total + item.price * item.quantity, 0);
+
+        // Create a Stripe checkout session for all items
+        const session = await stripe.checkout.sessions.create({
+            payment_method_types: ['card'],
+            mode: 'payment',
+            line_items: user.cart.map(item => {
+                return {
+                    price_data: {
+                        currency: 'usd',
+                        product_data: {
+                            name: item.title,
+                        },
+                        unit_amount: item.price * 100,
+                    },
+                    quantity: item.quantity,
+                };
+            }),
+            success_url: `${process.env.ORIGIN}/success`,
+            cancel_url: `${process.env.ORIGIN}/cancel`,
+        });
+
+        // Clear the cart after successful purchase initiation
+        user.cart = [];
+        await user.save();
+
+        res.status(200).json({ 
+            success: true, 
+            url: session.url,
+            message: "Purchase initiated successfully"
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
 module.exports = {
     addToCart,
     removeFromCart,
     incrementQuantity,
     decrementQuantity,
     checkOut,
-    clearCart
+    clearCart,
+    buyAll
 }

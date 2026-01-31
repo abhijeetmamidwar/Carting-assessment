@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useSelector } from 'react-redux'
 import CartItem from '../components/CartItem'
+import BuyAllModal from '../components/BuyAllModal'
 import toast from "react-hot-toast"
 import { Link } from 'react-router-dom'
 
@@ -10,6 +11,8 @@ const Cart = () => {
   const totalPrice = items.reduce((total, item) => total + item.price * item.quantity, 0);
 
   const [loading, setLoading] = useState(false)
+  const [showBuyAllModal, setShowBuyAllModal] = useState(false)
+  const [buyAllLoading, setBuyAllLoading] = useState(false)
 
   const orderNow = async () => {
     try {
@@ -33,6 +36,34 @@ const Cart = () => {
       toast.error('Order failed: ' + error.message);
     } finally {
       setLoading(false)
+    }
+  }
+
+  const buyAll = async () => {
+    try {
+      setBuyAllLoading(true)
+      const res = await fetch(`${import.meta.env.VITE_SERVER_URL}/api/cart/buyall`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        credentials: 'include'
+      })
+
+      const data = await res.json()
+      if (data.success) {
+        toast.success('Purchase successful! Redirecting to payment...')
+        setShowBuyAllModal(false)
+        setTimeout(() => {
+          window.location.href = data.url;
+        }, 1500)
+      } else {
+        toast.error('Purchase failed: ' + data.message);
+      }
+    } catch (error) {
+      toast.error('Purchase failed: ' + error.message);
+    } finally {
+      setBuyAllLoading(false)
     }
   }
 
@@ -127,6 +158,33 @@ const Cart = () => {
                   </div>
                 </div>
 
+                {/* BuyALL Button */}
+                <button
+                  className={`w-full py-3 px-6 rounded-xl font-bold text-lg transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-blue-300 shadow-lg hover:shadow-xl mb-4 ${buyAllLoading
+                      ? 'bg-gray-400 cursor-not-allowed'
+                      : 'bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white'
+                    }`}
+                  onClick={() => setShowBuyAllModal(true)}
+                  disabled={buyAllLoading || items.length === 0}
+                >
+                  {buyAllLoading ? (
+                    <div className='flex items-center justify-center'>
+                      <svg className='animate-spin -ml-1 mr-3 h-5 w-5 text-white' fill='none' viewBox='0 0 24 24'>
+                        <circle className='opacity-25' cx='12' cy='12' r='10' stroke='currentColor' strokeWidth='4'></circle>
+                        <path className='opacity-75' fill='currentColor' d='M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z'></path>
+                      </svg>
+                      Processing...
+                    </div>
+                  ) : (
+                    <div className='flex items-center justify-center'>
+                      <svg className='w-5 h-5 mr-2' fill='none' stroke='currentColor' viewBox='0 0 24 24'>
+                        <path strokeLinecap='round' strokeLinejoin='round' strokeWidth={2} d='M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z' />
+                      </svg>
+                      Buy All Items
+                    </div>
+                  )}
+                </button>
+
                 {/* Checkout Button */}
                 <button
                   className={`w-full py-4 px-6 rounded-xl font-bold text-lg transition-all duration-300 transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-green-300 shadow-lg hover:shadow-xl ${loading
@@ -160,6 +218,15 @@ const Cart = () => {
           </div>
         </div>
       </div>
+      
+      {/* BuyALL Modal */}
+      <BuyAllModal
+        isOpen={showBuyAllModal}
+        onClose={() => setShowBuyAllModal(false)}
+        onConfirm={buyAll}
+        totalPrice={totalPrice}
+        loading={buyAllLoading}
+      />
     </div>
   )
 }
